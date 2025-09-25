@@ -1,72 +1,35 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Futures P&amp;L Calculator</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
-  <div class="bg-white rounded-2xl shadow-lg p-6 w-full max-w-md">
-    <h1 class="text-2xl font-bold text-center mb-4">📊 Futures P&amp;L Calculator</h1>
+<script>
+  const modal = document.getElementById("modal");
+  const leverage = document.getElementById("leverage");
+  const entry = document.getElementById("entry");
+  const target = document.getElementById("target");
+  const longBtn = document.getElementById("longBtn");
+  const shortBtn = document.getElementById("shortBtn");
+  const resultBox = document.getElementById("result");
+  const exitPrice = document.getElementById("exitPrice");
+  const positionSize = document.getElementById("positionSize");
+  const pl = document.getElementById("pl");
 
-    <label class="block mb-2 text-sm font-medium">Modal (USDT)</label>
-    <input id="modal" type="number" class="w-full p-2 border rounded-lg mb-4" placeholder="100" />
+  function calculate(direction) {
+    const m = parseFloat(modal.value);
+    const l = parseFloat(leverage.value);
+    const e = parseFloat(entry.value);
+    const t = parseFloat(target.value) / 100;
+    if (isNaN(m) || isNaN(l) || isNaN(e) || isNaN(t)) return;
+    if (m <= 0 || l <= 0 || e <= 0 || t <= 0) return;
 
-    <label class="block mb-2 text-sm font-medium">Leverage (x)</label>
-    <input id="leverage" type="number" class="w-full p-2 border rounded-lg mb-4" placeholder="10" />
+    const exit = direction === "long" ? e * (1 + t) : e * (1 - t);
+    const size = m * l;
+    const profit = direction === "long" ? size * t : size * t; // sama, tapi exit beda
 
-    <label class="block mb-2 text-sm font-medium">Entry Price</label>
-    <input id="entry" type="number" class="w-full p-2 border rounded-lg mb-4" placeholder="100" />
+    exitPrice.textContent = exit.toFixed(2);
+    positionSize.textContent = size.toFixed(2) + " USDT";
+    pl.textContent = profit.toFixed(2) + " USDT";
+    pl.className = `text-lg font-bold ${profit >= 0 ? "text-green-600" : "text-red-600"}`;
 
-    <label class="block mb-2 text-sm font-medium">Target %</label>
-    <input id="target" type="number" class="w-full p-2 border rounded-lg mb-4" placeholder="10" />
+    resultBox.classList.remove("hidden");
+  }
 
-    <div class="flex justify-center gap-4 mb-4">
-      <button id="longBtn" class="px-4 py-2 rounded-lg bg-green-500 text-white font-bold w-1/2">Long</button>
-      <button id="shortBtn" class="px-4 py-2 rounded-lg bg-red-500 text-white font-bold w-1/2">Short</button>
-    </div>
-
-    <div id="result" class="bg-gray-50 p-4 rounded-lg text-center hidden">
-      <p class="text-lg font-semibold">Exit Price: <span id="exitPrice"></span></p>
-      <p class="text-lg font-semibold">Position Size: <span id="positionSize"></span></p>
-      <p class="text-lg font-bold">P/L: <span id="pl"></span></p>
-    </div>
-  </div>
-
-  <script>
-    const modal = document.getElementById("modal");
-    const leverage = document.getElementById("leverage");
-    const entry = document.getElementById("entry");
-    const target = document.getElementById("target");
-    const longBtn = document.getElementById("longBtn");
-    const shortBtn = document.getElementById("shortBtn");
-    const resultBox = document.getElementById("result");
-    const exitPrice = document.getElementById("exitPrice");
-    const positionSize = document.getElementById("positionSize");
-    const pl = document.getElementById("pl");
-
-    function calculate(direction) {
-      const m = parseFloat(modal.value);
-      const l = parseFloat(leverage.value);
-      const e = parseFloat(entry.value);
-      const t = parseFloat(target.value) / 100;
-      if (isNaN(m) || isNaN(l) || isNaN(e) || isNaN(t)) return;
-
-      const exit = direction === "long" ? e * (1 + t) : e * (1 - t);
-      const size = m * l;
-      const profit = size * t;
-
-      exitPrice.textContent = exit.toFixed(2);
-      positionSize.textContent = size.toFixed(2) + " USDT";
-      pl.textContent = (direction === "short" ? profit : profit).toFixed(2) + " USDT";
-      pl.className = `text-lg font-bold ${profit >= 0 ? "text-green-600" : "text-red-600"}`;
-
-      resultBox.classList.remove("hidden");
-    }
-
-    longBtn.addEventListener("click", () => calculate("long"));
-    shortBtn.addEventListener("click", () => calculate("short"));
-  </script>
-</body>
-</html>
+  longBtn.addEventListener("click", () => calculate("long"));
+  shortBtn.addEventListener("click", () => calculate("short"));
+</script>

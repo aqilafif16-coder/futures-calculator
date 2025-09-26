@@ -1,73 +1,352 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Futures P&amp;L Calculator</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Futures P&L + Liquidation Calculator</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
-  <div class="bg-white rounded-2xl shadow-lg p-6 w-full max-w-md">
-    <h1 class="text-2xl font-bold text-center mb-4">📊 Futures P&amp;L Calculator</h1>
+<body class="bg-slate-50 min-h-screen p-4">
+  <div class="max-w-3xl mx-auto">
+    <header class="mb-6">
+      <h1 class="text-2xl font-bold text-center">📊 Futures P&amp;L &amp; Liquidation Calculator</h1>
+      <p class="text-sm text-center text-slate-600 mt-1">Masukkan <strong>Modal</strong> di card atas lalu pilih <em>Long</em> / <em>Short</em>. Hasil akan disimpan di browser (localStorage).</p>
+    </header>
 
-    <label class="block mb-2 text-sm font-medium">Modal (USDT)</label>
-    <input id="modal" type="number" class="w-full p-2 border rounded-lg mb-4" placeholder="100" />
+    <!-- Card: Inputs -->
+    <section class="bg-white rounded-2xl shadow p-6 mb-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Modal (USDT)</label>
+          <input id="modal" type="number" step="0.01" min="0" placeholder="100" class="mt-1 w-full p-2 border rounded-lg" />
+        </div>
 
-    <label class="block mb-2 text-sm font-medium">Leverage (x)</label>
-    <input id="leverage" type="number" class="w-full p-2 border rounded-lg mb-4" placeholder="10" />
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Leverage (x)</label>
+          <input id="leverage" type="number" step="0.1" min="1" placeholder="10" class="mt-1 w-full p-2 border rounded-lg" />
+        </div>
 
-    <label class="block mb-2 text-sm font-medium">Entry Price</label>
-    <input id="entry" type="number" class="w-full p-2 border rounded-lg mb-4" placeholder="100" />
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Entry Price</label>
+          <input id="entry" type="number" step="0.0001" min="0" placeholder="100" class="mt-1 w-full p-2 border rounded-lg" />
+        </div>
 
-    <label class="block mb-2 text-sm font-medium">Target %</label>
-    <input id="target" type="number" class="w-full p-2 border rounded-lg mb-4" placeholder="10" />
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Target % (take-profit)</label>
+          <input id="target" type="number" step="0.0001" min="0" placeholder="10" class="mt-1 w-full p-2 border rounded-lg" />
+        </div>
 
-    <div class="flex justify-center gap-4 mb-4">
-      <button id="longBtn" class="px-4 py-2 rounded-lg bg-green-500 text-white font-bold w-1/2">Long</button>
-      <button id="shortBtn" class="px-4 py-2 rounded-lg bg-red-500 text-white font-bold w-1/2">Short</button>
-    </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Funding Fee (%) per interval</label>
+          <input id="funding" type="number" step="0.0001" min="0" placeholder="0.01" class="mt-1 w-full p-2 border rounded-lg" />
+          <p class="text-xs text-slate-500 mt-1">Masukkan persentase funding sesuai exchange (mis. 0.01 untuk 0.01%).</p>
+        </div>
 
-    <div id="result" class="bg-gray-50 p-4 rounded-lg text-center hidden">
-      <p class="text-lg font-semibold">Exit Price: <span id="exitPrice"></span></p>
-      <p class="text-lg font-semibold">Position Size: <span id="positionSize"></span></p>
-      <p class="text-lg font-bold">P/L: <span id="pl"></span></p>
-    </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Funding intervals</label>
+          <input id="fundingCount" type="number" step="1" min="1" value="1" class="mt-1 w-full p-2 border rounded-lg" />
+          <p class="text-xs text-slate-500 mt-1">Berapa kali funding akan dikenakan (default=1).</p>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Maintenance margin (%)</label>
+          <input id="maintenance" type="number" step="0.0001" min="0" value="0.5" class="mt-1 w-full p-2 border rounded-lg" />
+          <p class="text-xs text-slate-500 mt-1">Estimasi maintenance margin exchange (mis. 0.5 untuk 0.5%). Digunakan buat estimasi liquidation price.</p>
+        </div>
+
+        <div class="flex items-end">
+          <div class="w-full grid grid-cols-2 gap-3">
+            <button id="longBtn" class="px-4 py-2 rounded-lg bg-emerald-500 text-white font-semibold">Long</button>
+            <button id="shortBtn" class="px-4 py-2 rounded-lg bg-rose-500 text-white font-semibold">Short</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result box -->
+    <section id="resultBox" class="bg-white rounded-2xl shadow p-6 mb-6 hidden">
+      <h2 class="text-lg font-semibold mb-3">Hasil Perhitungan</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="p-3 bg-slate-50 rounded">
+          <p class="text-sm text-slate-600">Exit Price</p>
+          <p id="exitPrice" class="text-lg font-semibold">-</p>
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded">
+          <p class="text-sm text-slate-600">Position Size (Notional)</p>
+          <p id="positionSize" class="text-lg font-semibold">-</p>
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded">
+          <p class="text-sm text-slate-600">Quantity (units)</p>
+          <p id="quantity" class="text-lg font-semibold">-</p>
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded">
+          <p class="text-sm text-slate-600">Est. Liquidation Price</p>
+          <p id="liqPrice" class="text-lg font-semibold">-</p>
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded">
+          <p class="text-sm text-slate-600">Gross P/L (USDT)</p>
+          <p id="grossPL" class="text-lg font-semibold">-</p>
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded">
+          <p class="text-sm text-slate-600">Funding Cost (total)</p>
+          <p id="fundingCost" class="text-lg font-semibold">-</p>
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded col-span-1 sm:col-span-2">
+          <p class="text-sm text-slate-600">Net P/L</p>
+          <p id="netPL" class="text-xl font-bold">-</p>
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded col-span-1 sm:col-span-2">
+          <p class="text-sm text-slate-600">ROE (Net)</p>
+          <p id="roe" class="text-lg font-semibold">-</p>
+        </div>
+      </div>
+
+      <div class="mt-4 flex gap-3">
+        <button id="saveBtn" class="px-4 py-2 bg-blue-600 text-white rounded">Save to history</button>
+        <button id="exportBtn" class="px-4 py-2 bg-slate-700 text-white rounded">Export CSV</button>
+        <button id="clearBtn" class="px-4 py-2 bg-red-500 text-white rounded">Clear History</button>
+      </div>
+    </section>
+
+    <!-- History -->
+    <section class="bg-white rounded-2xl shadow p-6">
+      <h3 class="font-semibold mb-3">History (local)</h3>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-left text-sm" id="historyTable">
+          <thead>
+            <tr class="border-b">
+              <th class="p-2">#</th>
+              <th class="p-2">Waktu</th>
+              <th class="p-2">Posisi</th>
+              <th class="p-2">Entry</th>
+              <th class="p-2">Exit</th>
+              <th class="p-2">Modal</th>
+              <th class="p-2">Lev</th>
+              <th class="p-2">Qty</th>
+              <th class="p-2">Net P/L</th>
+              <th class="p-2">ROE</th>
+              <th class="p-2">Liq</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 mt-4">Catatan: Perhitungan ini sederhana dan estimatif. Actual liquidation rules berbeda antar exchange (maintenance margin, fees, funding, dll.).</footer>
   </div>
 
   <script>
-    const modal = document.getElementById("modal");
-    const leverage = document.getElementById("leverage");
-    const entry = document.getElementById("entry");
-    const target = document.getElementById("target");
-    const longBtn = document.getElementById("longBtn");
-    const shortBtn = document.getElementById("shortBtn");
-    const resultBox = document.getElementById("result");
-    const exitPrice = document.getElementById("exitPrice");
-    const positionSize = document.getElementById("positionSize");
-    const pl = document.getElementById("pl");
+    // ---- Helpers ----
+    const $ = id => document.getElementById(id);
+    const format = (v) => Number.isFinite(v) ? Number(v).toLocaleString('en-US', {maximumFractionDigits: 8}) : '-';
 
+    // ---- Elements ----
+    const modalEl = $('modal');
+    const leverageEl = $('leverage');
+    const entryEl = $('entry');
+    const targetEl = $('target');
+    const fundingEl = $('funding');
+    const fundingCountEl = $('fundingCount');
+    const maintenanceEl = $('maintenance');
+
+    const longBtn = $('longBtn');
+    const shortBtn = $('shortBtn');
+
+    const resultBox = $('resultBox');
+    const exitPriceEl = $('exitPrice');
+    const positionSizeEl = $('positionSize');
+    const quantityEl = $('quantity');
+    const liqPriceEl = $('liqPrice');
+    const grossPLEl = $('grossPL');
+    const fundingCostEl = $('fundingCost');
+    const netPLEl = $('netPL');
+    const roeEl = $('roe');
+
+    const saveBtn = $('saveBtn');
+    const exportBtn = $('exportBtn');
+    const clearBtn = $('clearBtn');
+
+    const historyBody = $('historyBody');
+
+    // ---- State ----
+    let lastCalculation = null;
+
+    // ---- Calculation ----
     function calculate(direction) {
-      const m = parseFloat(modal.value);
-      const l = parseFloat(leverage.value);
-      const e = parseFloat(entry.value);
-      const t = parseFloat(target.value) / 100;
-      if (isNaN(m) || isNaN(l) || isNaN(e) || isNaN(t)) return;
-      if (m <= 0 || l <= 0 || e <= 0 || t <= 0) return;
+      const modal = parseFloat(modalEl.value);
+      const lev = parseFloat(leverageEl.value);
+      const entry = parseFloat(entryEl.value);
+      const targetPct = parseFloat(targetEl.value);
+      const fundingPct = parseFloat(fundingEl.value);
+      const fundingCount = parseInt(fundingCountEl.value) || 1;
+      const maintenancePct = parseFloat(maintenanceEl.value);
 
-      const exit = direction === "long" ? e * (1 + t) : e * (1 - t);
-      const size = m * l;
-      const profit = size * t; // bisa diperbaiki kalau mau realistis
+      // Validation
+      if (![modal, lev, entry].every(v => Number.isFinite(v) && v > 0)) {
+        alert('Pastikan Modal, Leverage, dan Entry terisi dengan angka > 0');
+        return;
+      }
 
-      exitPrice.textContent = exit.toFixed(2);
-      positionSize.textContent = size.toFixed(2) + " USDT";
-      pl.textContent = profit.toFixed(2) + " USDT";
-      pl.className = `text-lg font-bold ${profit >= 0 ? "text-green-600" : "text-red-600"}`;
+      const t = (Number.isFinite(targetPct) ? targetPct : 0) / 100; // decimal
+      const f = (Number.isFinite(fundingPct) ? fundingPct : 0) / 100; // decimal
+      const m = (Number.isFinite(maintenancePct) ? maintenancePct : 0) / 100; // decimal
 
-      resultBox.classList.remove("hidden");
+      // Derived
+      const notional = modal * lev; // USDT
+      const qty = notional / entry; // units of underlying
+      const exit = direction === 'long' ? entry * (1 + t) : entry * (1 - t);
+
+      // Profit (gross) = qty * (exit - entry)
+      const grossPL = qty * (exit - entry);
+
+      // Funding cost = notional * funding% * count
+      const fundingPerInterval = notional * f;
+      const totalFunding = fundingPerInterval * fundingCount;
+
+      // Net profit after funding
+      const netPL = grossPL - totalFunding;
+
+      // ROE (net) relative to modal
+      const roe = (netPL / modal) * 100;
+
+      // Estimated liquidation price (simple / approximate)
+      // Formula used (approx):
+      // Long: Liq = Entry * (1 - 1/Lev + maintenance)
+      // Short: Liq = Entry * (1 + 1/Lev - maintenance)
+      // Note: ini estimasi; exchanges punya rumus berbeda.
+      const liq = direction === 'long'
+        ? entry * (1 - (1 / lev) + m)
+        : entry * (1 + (1 / lev) - m);
+
+      // Save lastCalculation for later (and for saving to history)
+      lastCalculation = {
+        time: new Date().toISOString(),
+        direction,
+        modal, lev, entry, targetPct, fundingPct, fundingCount, maintenancePct,
+        notional, qty, exit, grossPL, totalFunding, netPL, roe, liq
+      };
+
+      // Render
+      exitPriceEl.textContent = format(exit);
+      positionSizeEl.textContent = format(notional) + ' USDT';
+      quantityEl.textContent = format(qty);
+      liqPriceEl.textContent = format(liq);
+      grossPLEl.textContent = format(grossPL) + ' USDT';
+      fundingCostEl.textContent = format(totalFunding) + ' USDT';
+
+      netPLEl.textContent = (netPL >= 0 ? '+' : '') + format(netPL) + ' USDT';
+      netPLEl.className = netPL >= 0 ? 'text-green-600 text-xl font-bold' : 'text-rose-600 text-xl font-bold';
+
+      roeEl.textContent = (roe >= 0 ? '+' : '') + Number(roe).toFixed(2) + ' %';
+      roeEl.className = roe >= 0 ? 'text-green-600 font-semibold' : 'text-rose-600 font-semibold';
+
+      resultBox.classList.remove('hidden');
     }
 
-    longBtn.addEventListener("click", () => calculate("long"));
-    shortBtn.addEventListener("click", () => calculate("short"));
+    // ---- History (localStorage) ----
+    const STORAGE_KEY = 'futures_calc_history_v1';
+
+    function loadHistory() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const history = raw ? JSON.parse(raw) : [];
+      historyBody.innerHTML = '';
+
+      history.forEach((h, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-b';
+        tr.innerHTML = `
+          <td class="p-2">${idx + 1}</td>
+          <td class="p-2">${new Date(h.time).toLocaleString()}</td>
+          <td class="p-2">${h.direction}</td>
+          <td class="p-2">${format(h.entry)}</td>
+          <td class="p-2">${format(h.exit)}</td>
+          <td class="p-2">${format(h.modal)}</td>
+          <td class="p-2">${format(h.lev)}</td>
+          <td class="p-2">${format(h.qty)}</td>
+          <td class="p-2">${(h.netPL >= 0 ? '+' : '') + format(h.netPL)}</td>
+          <td class="p-2">${(h.roe >= 0 ? '+' : '') + Number(h.roe).toFixed(2) + '%'}</td>
+          <td class="p-2">${format(h.liq)}</td>
+        `;
+        historyBody.appendChild(tr);
+      });
+    }
+
+    function saveLastCalculationToHistory() {
+      if (!lastCalculation) return alert('Belum ada perhitungan untuk disimpan.');
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const history = raw ? JSON.parse(raw) : [];
+      history.unshift(lastCalculation); // newest first
+      // Keep max 200 records to avoid huge storage
+      if (history.length > 200) history.length = 200;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      loadHistory();
+      alert('Disimpan ke history lokal.');
+    }
+
+    function clearHistory() {
+      if (!confirm('Hapus semua history lokal?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      loadHistory();
+    }
+
+    function exportCSV() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const history = raw ? JSON.parse(raw) : [];
+      if (!history.length) return alert('Tidak ada data untuk diexport.');
+
+      const header = ['time','direction','entry','exit','modal','leverage','qty','netPL','roe','liq'];
+      const rows = history.map(h => [h.time,h.direction,h.entry,h.exit,h.modal,h.lev,h.qty,h.netPL,h.roe,h.liq]);
+      const csvContent = [header, ...rows].map(r => r.join(',')).join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'futures_calc_history.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // ---- Events ----
+    longBtn.addEventListener('click', () => calculate('long'));
+    shortBtn.addEventListener('click', () => calculate('short'));
+
+    saveBtn.addEventListener('click', saveLastCalculationToHistory);
+    clearBtn.addEventListener('click', clearHistory);
+    exportBtn.addEventListener('click', exportCSV);
+
+    // Load history on init
+    loadHistory();
+
+    // Optional: preload some inputs from last saved record
+    (function preloadDefaults() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      try {
+        const history = JSON.parse(raw);
+        if (history.length) {
+          const last = history[0];
+          modalEl.value = last.modal;
+          leverageEl.value = last.lev;
+          entryEl.value = last.entry;
+          targetEl.value = last.targetPct || '';
+          fundingEl.value = last.fundingPct || '';
+          fundingCountEl.value = last.fundingCount || 1;
+          maintenanceEl.value = last.maintenancePct || 0.5;
+        }
+      } catch(e) { /* ignore */ }
+    })();
   </script>
 </body>
 </html>
